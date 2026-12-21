@@ -1,0 +1,103 @@
+name: orderflow
+x-service: &service
+  image: orderflow-backend:local
+  pull_policy: never
+  depends_on:
+    mysql:
+      condition: service_healthy
+    keys:
+      condition: service_completed_successfully
+  volumes:
+    - public-keys:/keys:ro
+  restart: on-failure
+x-env: &service-env
+  DB_HOST: mysql
+  CATALOG_URL: http://catalog:8082
+  INVENTORY_URL: http://inventory:8084
+  PAYMENT_URL: http://payment:8085
+  INTERNAL_TOKEN: ${ORDERFLOW_INTERNAL_TOKEN:-orderflow-local-demo-service-token}
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${ORDERFLOW_DB_PASSWORD:-orderflow_demo_2026}
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./infra/mysql-init.sh:/docker-entrypoint-initdb.d/01-orderflow.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysql --protocol=tcp -h127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\" -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  keys:
+    image: eclipse-temurin:21-jdk
+    command: ["java", "/setup/GenerateKeys.java"]
+    volumes:
+      - ./infra/GenerateKeys.java:/setup/GenerateKeys.java:ro
+      - public-keys:/keys
+      - private-keys:/private
+  identity:
+    <<: *service
+    build: ./backend
+    volumes:
+      - public-keys:/keys:ro
+      - private-keys:/private:ro
+    environment:
+      <<: *service-env
+      SPRING_PROFILES_ACTIVE: identity
+      PORT: 8081
+      DB_NAME: identity_db
+      DB_USER: identity_app
+      DB_PASSWORD: ${ORDERFLOW_DB_PASSWORD:-orderflow_demo_2026}_identity
+      DEMO_ADMIN_EMAIL: ${ORDERFLOW_ADMIN_EMAIL:-admin@orderflow.test}
+      DEMO_ADMIN_PASSWORD: ${ORDERFLOW_ADMIN_PASSWORD:-OrderFlowDemo123!}
+  catalog:
+    <<: *service
+    environment:
+      <<: *service-env
+      SPRING_PROFILES_ACTIVE: catalog
+      PORT: 8082
+      DB_NAME: catalog_db
+      DB_USER: catalog_app
+      DB_PASSWORD: ${ORDERFLOW_DB_PASSWORD:-orderflow_demo_2026}_catalog
+  order:
+    <<: *service
+    environment:
+      <<: *service-env
+      SPRING_PROFILES_ACTIVE: order
+      PORT: 8083
+      DB_NAME: order_db
+      DB_USER: order_app
+      DB_PASSWORD: ${ORDERFLOW_DB_PASSWORD:-orderflow_demo_2026}_order
+  inventory:
+    <<: *service
+    environment:
+      <<: *service-env
+      SPRING_PROFILES_ACTIVE: inventory
+      PORT: 8084
+      DB_NAME: inventory_db
+      DB_USER: inventory_app
+      DB_PASSWORD: ${ORDERFLOW_DB_PASSWORD:-orderflow_demo_2026}_inventory
+  payment:
+    <<: *service
+    environment:
+      <<: *service-env
+      SPRING_PROFILES_ACTIVE: payment
+      PORT: 8085
+      DB_NAME: payment_db
+      DB_USER: payment_app
+      DB_PASSWORD: ${ORDERFLOW_DB_PASSWORD:-orderflow_demo_2026}_payment
+  gateway:
+    build: ./frontend
+    depends_on:
+      - identity
+      - catalog
+      - order
+      - inventory
+      - payment
+    ports:
+      - "127.0.0.1:8080:8080"
+volumes:
+  db-data:
+  public-keys:
+  private-keys:

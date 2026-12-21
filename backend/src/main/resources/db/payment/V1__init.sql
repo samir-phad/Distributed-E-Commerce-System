@@ -1,0 +1,5 @@
+CREATE TABLE payments (
+  order_id CHAR(36) PRIMARY KEY, amount DECIMAL(16,2) NOT NULL,
+  status VARCHAR(20) NOT NULL, provider_ref CHAR(36) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
