@@ -39,7 +39,7 @@ The server returns `202 Accepted` with an order ID, status, address, total, and 
 
 Internal service endpoints require the `X-OrderFlow-Service` credential. They include product lookup, reservation create/commit/release, and payment charge/status/refund.
 
-### Exercise recovery locally
+### Exercise recovery locally -
 
 With the stack running, use `docker compose stop payment` and submit a successful demo checkout for an in-stock item. The order should reach PAYMENT_PENDING and the inventory reservation should remain. Run `docker compose restart order` and `docker compose start payment`. Refresh the order detail and allow time for the next retry. The existing order should become CONFIRMED and show one recorded payment. The worker may wait for an outstanding lease to expire after a restart.
 
